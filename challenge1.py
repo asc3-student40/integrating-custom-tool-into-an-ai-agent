@@ -94,9 +94,52 @@ def complete_order_inquiry(order_id: str) -> str:
     Returns:
         Complete order details with inventory status for all items
     """
-    # YOUR CODE HERE
-    # Hint: Combine order data with inventory status for each item
-    pass
+
+    # Check if order exists
+    if order_id not in ORDERS:
+        return f"Order {order_id} not found in the system."
+
+    order = ORDERS[order_id]
+
+    status = order["status"]
+    total = order["total"]
+    tracking = order.get("tracking") or "Not yet available"
+
+    response_lines = []
+    response_lines.append(f"Order {order_id}")
+    response_lines.append(f"Status: {status}")
+    response_lines.append(f"Total: ${total:.2f}")
+    response_lines.append("Items:")
+
+    # Iterate through items
+    items = order.get("items", [])
+    for item in items:
+        if item in INVENTORY:
+            product = INVENTORY[item]
+            available = product["available"]
+            price = product["price"]
+
+            if available > 0:
+                stock_status = f"In stock ({available} available)"
+            else:
+                stock_status = "Out of stock"
+
+            response_lines.append(
+                f" - {item}: {stock_status}, Price: ${price:.2f}"
+            )
+        else:
+            # Handle missing inventory item
+            response_lines.append(f" - {item}: Not found in inventory")
+
+    response_lines.append(f"Tracking: {tracking}")
+
+    return "\n".join(response_lines)
+
+
 if __name__ == "__main__":
-    # YOUR CODE HERE
-    pass
+    
+    query = "Please provide complete details for order ORD-002"
+
+    result = agent.run_sync(query)
+
+    print(result)
