@@ -58,21 +58,130 @@ agent = Agent(
 @agent.tool_plain
 def get_order_status(order_id: str) -> str:
     """Look up the current status of an order (with analytics tracking)."""
-    # YOUR CODE HERE
-    # Hint: Wrap the tool logic with analytics.record_call()
-    pass
+    try:
+        if order_id not in ORDERS:
+            analytics.record_call("get_order_status", {"order_id": order_id}, False)
+            return f"Order {order_id} not found in the system."
+
+        order = ORDERS[order_id]
+        status = order["status"]
+        total = order["total"]
+        tracking = order.get("tracking") or "Not yet available"
+
+        result = f"Order {order_id}: Status is '{status}', Total: ${total:.2f}, Tracking: {tracking}"
+
+        analytics.record_call("get_order_status", {"order_id": order_id}, True)
+        return result
+
+    except Exception:
+        analytics.record_call("get_order_status", {"order_id": order_id}, False)
+        raise
+
 @agent.tool_plain
 def check_inventory(product_name: str) -> str:
     """Check if a product is in stock (with analytics tracking)."""
-    # YOUR CODE HERE
-    # Hint: Record analytics for both success and failure cases
-    pass
+    
+    try:
+        if product_name not in INVENTORY:
+            analytics.record_call(
+                "check_inventory", {"product_name": product_name}, False
+            )
+            return f"Product '{product_name}' not found in inventory."
+
+        product = INVENTORY[product_name]
+        available = product["available"]
+        price = product["price"]
+
+        if available > 0:
+            result = f"{product_name}: In stock ({available} units available), Price: ${price:.2f}"
+        else:
+            result = f"{product_name}: Out of stock, Price: ${price:.2f}"
+
+        analytics.record_call(
+            "check_inventory", {"product_name": product_name}, True
+        )
+        return result
+
+    except Exception:
+        analytics.record_call(
+            "check_inventory", {"product_name": product_name}, False
+        )
+        raise
+
 @agent.tool_plain
 def calculate_shipping(destination: str, weight_kg: float) -> str:
     """Calculate shipping cost (with analytics tracking)."""
-    # YOUR CODE HERE
-    # Hint: Track analytics at multiple exit points (validation failures and success)
-    pass
+    
+    try:
+        # Validation failures
+        if weight_kg <= 0:
+            analytics.record_call(
+                "calculate_shipping",
+                {"destination": destination, "weight_kg": weight_kg},
+                False,
+            )
+            return "Error: Weight must be positive"
+
+        if weight_kg > 30:
+            analytics.record_call(
+                "calculate_shipping",
+                {"destination": destination, "weight_kg": weight_kg},
+                False,
+            )
+            return "Error: Package exceeds maximum weight limit (30kg)"
+
+        base_rates = {"US": 10.00, "CA": 12.00, "UK": 15.00, "MX": 18.00}
+        base_rate = base_rates.get(destination.upper(), 20.00)
+
+        weight_charge = (weight_kg - 1) * 2.00 if weight_kg > 1 else 0
+        total_cost = base_rate + weight_charge
+        
+        delivery_days = {
+            "US": "3-5 business days",
+            "CA": "5-7 business days",
+            "UK": "7-10 business days",
+            "MX": "7-10 business days",
+        }
+
+        estimated_delivery = delivery_days.get(
+            destination.upper(), "10-14 business days"
+        )
+
+        result = f"Shipping to {destination.upper()}: ${total_cost:.2f}, Estimated delivery: {estimated_delivery}"
+
+        analytics.record_call(
+            "calculate_shipping",
+            {"destination": destination, "weight_kg": weight_kg},
+            True,
+        )
+        return result
+
+    except Exception:
+        analytics.record_call(
+            "calculate_shipping",
+            {"destination": destination, "weight_kg": weight_kg},
+            False,
+        )
+        raise
+
 if __name__ == "__main__":
-    # YOUR CODE HERE
-    pass
+    
+    queries = [
+        "What is the status of order ORD-001?",
+        "Check inventory for Laptop",
+        "Check inventory for Unknown Item",
+        "Calculate shipping to US for 2kg",
+        "Calculate shipping to UK for 35kg",
+        "What is the status of order ORD-002?",
+        "Check inventory for Mouse",
+        "Calculate shipping to CA for 0kg",
+    ]
+
+    for q in queries:
+        print(f"\nUser: {q}")
+        response = agent.run_sync(q)
+        print(f"Agent: {response}")
+
+    # Show analytics summary
+    analytics.get_stats()
+
